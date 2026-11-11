@@ -2,6 +2,7 @@ from .protocol import Paper
 import math
 from html import escape
 from urllib.parse import urlsplit
+from .sent_history import arxiv_parts
 
 
 framework = """
@@ -139,9 +140,17 @@ def render_email(papers:list[Paper]) -> str:
                 affiliations += ', ...'
         else:
             affiliations = 'Unknown Affiliation'
+        article_label = 'arXiv' if p.source == 'arxiv' else 'Paper'
+        article_url = p.url
+        if p.source == 'arxiv':
+            versioned = arxiv_parts(p.url)
+            if not versioned or not versioned[1]:
+                versioned = arxiv_parts(p.pdf_url or '')
+            if versioned and versioned[1]:
+                article_label += ' ' + versioned[1]
+                article_url = f'https://arxiv.org/abs/{versioned[0]}{versioned[1]}'
         parts.append(get_block_html(p.title, authors, rate, p.tldr, p.pdf_url, affiliations,
-                                    article_url=p.url,
-                                    article_label='arXiv' if p.source == 'arxiv' else 'Paper'))
+                                    article_url=article_url, article_label=article_label))
 
     content = '<br>' + '</br><br>'.join(parts) + '</br>'
     return framework.replace('__CONTENT__', content)

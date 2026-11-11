@@ -131,10 +131,9 @@ def retrieve_candidates(config: DictConfig, days: list[date]) -> tuple[list[Pape
             if not include_cross and primary not in categories:
                 continue
             paper_id = entry.id.rsplit('/abs/', 1)[-1]
-            base_id = re.sub(r'v\d+$', '', paper_id)
-            if base_id in seen:
+            if paper_id in seen:
                 continue
-            seen.add(base_id)
+            seen.add(paper_id)
             url = f'https://arxiv.org/abs/{paper_id}'
             paper = Paper(source='arxiv', title=' '.join(entry.title.split()),
                           authors=[a.name for a in entry.authors],

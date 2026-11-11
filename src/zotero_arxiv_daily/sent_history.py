@@ -1,4 +1,4 @@
-"""Shared, durable delivery history. Only paper-ID hashes are persisted.
+"""Shared delivery history. arXiv hashes identify an exact paper version.
 
 Reserve before SMTP, then confirm after SMTP returns. An uncertain send stays
 reserved rather than being silently resent. All mail workflows serialize on
@@ -14,13 +14,11 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 from loguru import logger
 
-ARXIV_ID = re.compile(r'(\d{4}\.\d{4,5}|[a-z][a-z0-9.-]*/\d{7})(?:v\d+)?', re.I)
+ARXIV_ID = re.compile(r'(\d{4}\.\d{4,5}|[a-z][a-z0-9.-]*/\d{7})(v[1-9]\d*)?', re.I)
+LEGACY_SEED = Path(__file__).resolve().parents[2] / 'config/sent_history_seed.json'
 
 
-def paper_identity(paper) -> str:
-    row = paper if isinstance(paper, dict) else vars(paper)
-    source = row.get('source', 'arxiv').lower()
-    url = row.get('url', '')
+def arxiv_parts(url: str):
     parsed = urlsplit(url)
     host = (parsed.hostname or '').lower()
     identifier = ''
@@ -31,9 +29,29 @@ def paper_identity(paper) -> str:
         identifier = identifier.removesuffix('.pdf').rstrip('/')
     match = ARXIV_ID.fullmatch(identifier)
     if match:
-        return 'arxiv:' + match.group(1).lower()
+        return match.group(1).lower(), (match.group(2) or '').lower()
+    return None
+
+
+def paper_identity(paper) -> str:
+    row = paper if isinstance(paper, dict) else vars(paper)
+    source = row.get('source', 'arxiv').lower()
+    url = row.get('url', '')
+    parts = arxiv_parts(url)
+    if parts:
+        base, version = parts
+        pdf_parts = arxiv_parts(row.get('pdf_url') or '')
+        if pdf_parts:
+            if pdf_parts[0] != base or (version and pdf_parts[1] and version != pdf_parts[1]):
+                raise ValueError('Conflicting arXiv paper/version links')
+            version = version or pdf_parts[1]
+        if not version:
+            raise ValueError('An exact arXiv version is required; do not guess from an unversioned link')
+        return 'arxiv:' + base + version
     if source == 'arxiv':
         raise ValueError('Cannot identify an arXiv paper safely for deduplication')
+    parsed = urlsplit(url)
+    host = (parsed.hostname or '').lower()
     if parsed.scheme not in {'http', 'https'} or not host:
         raise ValueError('A stable paper URL is required for deduplication')
     return source + ':' + urlunsplit(('https', parsed.netloc.lower(), parsed.path.rstrip('/'), parsed.query, ''))
@@ -49,16 +67,37 @@ class SentHistory:
         if self.path.exists():
             self.data = json.loads(self.path.read_text(encoding='utf-8'))
         else:
-            self.data = {'schema_version': 1, 'papers': {}}
+            self.data = {'schema_version': 2, 'papers': {}}
+        self.validate_data(self.data, allow_legacy=True)
+        if self.data.get('schema_version') == 1:
+            seed = json.loads(LEGACY_SEED.read_text(encoding='utf-8'))
+            self.data = self.migrate_legacy(self.data, seed)
         self.validate_data(self.data)
 
     @staticmethod
-    def validate_data(data):
-        if (not isinstance(data, dict) or data.get('schema_version') != 1 or not isinstance(data.get('papers'), dict)
+    def validate_data(data, allow_legacy=False):
+        versions = {1, 2} if allow_legacy else {2}
+        if (not isinstance(data, dict) or data.get('schema_version') not in versions or not isinstance(data.get('papers'), dict)
             or any(not re.fullmatch(r'[a-f0-9]{64}', key)
                    or not isinstance(record, dict) or record.get('status') not in {'sent', 'pending'}
                    for key, record in data['papers'].items())):
             raise ValueError('Invalid sent history; do not silently reset it')
+
+    @staticmethod
+    def migrate_legacy(data, seed):
+        SentHistory.validate_data(data, allow_legacy=True)
+        if data['schema_version'] == 2:
+            return data
+        SentHistory.validate_data(seed)
+        aliases = seed.get('legacy_aliases', {})
+        if any(key not in aliases for key in data['papers']):
+            raise ValueError('Legacy history lacks exact version mappings; manual reconciliation required')
+        records = {aliases[key]: dict(record) for key, record in data['papers'].items()}
+        if len(records) != len(data['papers']):
+            raise ValueError('Ambiguous legacy history migration')
+        migrated = {**data, 'schema_version': 2, 'papers': records}
+        SentHistory.validate_data(migrated)
+        return migrated
 
     @classmethod
     def from_config(cls, config):

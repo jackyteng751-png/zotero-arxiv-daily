@@ -15,7 +15,7 @@ spec.loader.exec_module(restore)
 
 
 def data():
-    return {'schema_version': 1, 'papers': {'a' * 64: {'status': 'sent'}}}
+    return {'schema_version': 2, 'papers': {'a' * 64: {'status': 'sent'}}}
 
 
 def session(replies):
@@ -90,3 +90,23 @@ def test_confirmed_seed_contains_60_paper_hashes_only():
     assert len(seed['papers'])==60
     assert all(record['status']=='sent' for record in seed['papers'].values())
     assert 'arxiv.org' not in json.dumps(seed)
+
+
+def test_real_seed_migrates_legacy_60_without_blocking_revision(tmp_path):
+    seed_path=Path(__file__).resolve().parents[1]/'config/sent_history_seed.json'
+    seed=json.loads(seed_path.read_text())
+    legacy={'schema_version':1,'papers':{key:{'status':'sent'} for key in seed['legacy_aliases']}}
+    archive=io.BytesIO()
+    with zipfile.ZipFile(archive,'w') as z:
+        z.writestr('sent-paper-history.json',json.dumps(legacy))
+    artifact={'id':5,'name':'sent-paper-history','expired':False,'workflow_run':
+              {'id':99,'head_branch':'main','head_repository_id':42}}
+    fake=session([{'id':42,'default_branch':'main'},{'artifacts':[artifact]},
+                  {'path':'.github/workflows/ci.yml','event':'push'},archive.getvalue()])
+    path=tmp_path/'history.json'
+    restore.restore_history('owner/repo','fake',path,seed_path,session=fake)
+    history=restore.SentHistory(path)
+    assert history.data['schema_version']==2 and len(history.data['papers'])==60
+    old={'source':'arxiv','url':'https://arxiv.org/abs/2610.29279v1'}
+    revision={'source':'arxiv','url':'https://arxiv.org/abs/2610.29279v2'}
+    assert history.filter_new([old,revision])==[revision]

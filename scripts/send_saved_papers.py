@@ -13,7 +13,7 @@ from pathlib import Path
 from loguru import logger
 from omegaconf import OmegaConf
 from zotero_arxiv_daily.utils import send_email
-from zotero_arxiv_daily.sent_history import SentHistory
+from zotero_arxiv_daily.sent_history import SentHistory, paper_identity
 
 ARXIV_URL = re.compile(r'https://arxiv\.org/abs/([A-Za-z0-9./-]+?)(?:v\d+)?$')
 
@@ -22,7 +22,7 @@ def paper_key(row: dict) -> str:
     match = ARXIV_URL.fullmatch(row['url'])
     if not match:
         raise ValueError('Saved report contains an invalid arXiv URL')
-    return match.group(1)
+    return paper_identity(row)
 
 
 def select_rows(report: dict, start_rank: int, count: int) -> list[dict]:
@@ -61,7 +61,7 @@ def send_saved_report(config, report: dict, start_rank: int, count: int):
         '<!doctype html><html><body>',
         f'<h2>Additional arXiv papers: {start} to {end}</h2>',
         f'<p>{count} additional papers, original relevance ranks {start_rank}–{last_rank}. '
-        'The previously emailed top papers are excluded.</p>',
+        'The previously emailed paper versions are excluded.</p>',
         '<p>This is a title/link supplement from the same approximate historical '
         'candidate report. No new AI summaries were generated. '
         'The daily paper limit and schedule are unchanged.</p>',

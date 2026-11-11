@@ -72,6 +72,11 @@ def restore_history(repository: str, token: str, destination: Path, seed_path: P
         if (now or datetime.now(timezone.utc)) > deadline:
             raise RuntimeError('No shared history after the initial bootstrap window; manual recovery required')
         logger.info('Initializing history from confirmed prior deliveries')
+    SentHistory.validate_data(data, allow_legacy=True)
+    if data['schema_version'] == 1:
+        seed = json.loads(seed_path.read_text(encoding='utf-8'))
+        data = SentHistory.migrate_legacy(data, seed)
+        logger.info('Migrated legacy history to exact arXiv paper versions')
     SentHistory.validate_data(data)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix('.tmp')

@@ -95,7 +95,7 @@ def test_cards_have_both_arxiv_and_pdf_links():
     html = render_email([paper])
     parser.feed(html)
     assert parser.links == [paper.url, paper.pdf_url]
-    assert '>arXiv</a>' in html and '>PDF</a>' in html
+    assert '>arXiv v1</a>' in html and '>PDF</a>' in html
 
 
 def test_article_link_survives_when_pdf_missing_and_content_is_escaped():
@@ -107,3 +107,13 @@ def test_article_link_survives_when_pdf_missing_and_content_is_escaped():
     assert 'href="None"' not in html
     assert '<script>' not in html and '<img src=x>' not in html
     assert '&lt;script&gt;' in html
+
+
+def test_card_uses_exact_pdf_version_when_article_link_is_unversioned():
+    paper = make_sample_paper(score=7, tldr='Updated')
+    paper.source = 'arxiv'
+    paper.url = 'https://arxiv.org/abs/2611.12345'
+    paper.pdf_url = 'https://arxiv.org/pdf/2611.12345v2'
+    html = render_email([paper])
+    assert 'href="https://arxiv.org/abs/2611.12345v2"' in html
+    assert '>arXiv v2</a>' in html

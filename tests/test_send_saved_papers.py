@@ -30,9 +30,15 @@ def test_invalid_or_overlapping_selection(start, count):
         saved.select_rows(make_report(), start, count)
 
 
-def test_detects_duplicate_versions_of_previous_paper():
+def test_allows_new_version_of_previous_paper():
     report = make_report()
     report['papers'][20]['url'] = 'https://arxiv.org/abs/2610.00001v2'
+    assert saved.select_rows(report, 21, 40)[0]['url'] == 'https://arxiv.org/abs/2610.00001v2'
+
+
+def test_detects_same_version_of_previous_paper():
+    report = make_report()
+    report['papers'][20]['url'] = 'https://arxiv.org/abs/2610.00001v1'
     with pytest.raises(ValueError, match='Duplicate'):
         saved.select_rows(report, 21, 40)
 

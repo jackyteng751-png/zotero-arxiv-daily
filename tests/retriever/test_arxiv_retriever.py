@@ -172,10 +172,10 @@ def test_entry_to_arxiv_result():
     assert result.title == "Recognition, Simulation, and Refusal"
     assert [a.name for a in result.authors] == ["Joy Bose"]
     assert result.summary == "Test summary."
-    assert result.entry_id == "https://arxiv.org/abs/2609.22090"
+    assert result.entry_id == "https://arxiv.org/abs/2609.22090v1"
     assert result.pdf_url == "https://arxiv.org/pdf/2609.22090v1"
     assert result.source_url() == "https://arxiv.org/src/2609.22090v1"
-    assert result.get_short_id() == "2609.22090"
+    assert result.get_short_id() == "2609.22090v1"
     assert result.primary_category == "cs.AI"
     assert result.categories == ["cs.AI", "cs.CL"]
     assert result.comment == "10 pages"
@@ -211,6 +211,19 @@ def test_entry_to_arxiv_result():
     )
     result_with_journal_ref = arxiv_retriever._entry_to_arxiv_result(entry_with_journal_ref)
     assert result_with_journal_ref.journal_ref == "Phys. Rev. Lett. 120, 012345 (2025)"
+
+
+def test_replacement_retains_version_in_article_and_pdf_links():
+    from zotero_arxiv_daily.sent_history import paper_identity
+    from zotero_arxiv_daily.protocol import Paper
+    entry = SimpleNamespace(id='oai:arXiv.org:2611.01234v2', title='Updated paper',
+        author='Author',summary='arXiv:2611.01234v2 Announce Type: replace Abstract: Updated.',
+        link='https://arxiv.org/abs/2611.01234')
+    result = arxiv_retriever._entry_to_arxiv_result(entry)
+    assert result.entry_id == 'https://arxiv.org/abs/2611.01234v2'
+    assert result.pdf_url == 'https://arxiv.org/pdf/2611.01234v2'
+    p = Paper('arxiv',result.title,['Author'],result.summary,result.entry_id,pdf_url=result.pdf_url)
+    assert paper_identity(p) == 'arxiv:2611.01234v2'
 
 
 def test_retrieve_raw_papers_cross_list(config, mock_feedparser, monkeypatch):

@@ -2,6 +2,7 @@ from .base import BaseRetriever, register_retriever
 import arxiv
 from arxiv import Result as ArxivResult
 from ..protocol import Paper
+from ..sent_history import ARXIV_ID
 from ..utils import extract_markdown_from_pdf, extract_tex_code_from_tar
 import calendar
 from datetime import datetime, timezone
@@ -176,6 +177,10 @@ def _entry_to_arxiv_result(entry: Any) -> ArxivResult:
     summary = _clean_abstract(getattr(entry, "summary", "") or "")
 
     link = getattr(entry, "link", "") or f"https://arxiv.org/abs/{paper_id}"
+    # Atom's alternate link is usually unversioned; its OAI ID preserves vN.
+    versioned_id = ARXIV_ID.fullmatch(paper_id)
+    if versioned_id and versioned_id.group(2):
+        link = f"https://arxiv.org/abs/{paper_id}"
     pdf_url = f"https://arxiv.org/pdf/{paper_id}"
     source_url = f"https://arxiv.org/src/{paper_id}"
 

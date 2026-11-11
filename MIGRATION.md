@@ -3,8 +3,11 @@
 ## Cross-email deduplication and article links (2026-11-11)
 
 Daily, Test, historical catch-up and saved-paper emails now share sent-paper
-history. arXiv IDs are canonicalized across URL forms and version suffixes, so
-v1/v2, replacements and category cross-listings do not resend the same paper.
+history. At the user's correction, arXiv IDs are canonicalized across URL forms
+while retaining the exact version: v1 is not resent, but v2/v3 can be recommended
+under the existing ranking/limit. Replacements remain enabled in the legacy
+configuration. RSS OAI IDs (not unversioned alternate links) supply the version;
+article/PDF links retain it, and the article button displays e.g. `arXiv v2`.
 Filtering happens before ranking/LLM generation; the existing per-email limit
 is filled from remaining unseen papers. Card emails now include both an arXiv
 abstract-page button (other sources: Paper) and a PDF button when available.
@@ -19,10 +22,14 @@ branches must use offline tests rather than send without persisting history.
 Job-token permissions remain read-only (`contents: read`, `actions: read`);
 there is no history branch or automatic source-code commit/push.
 
-The initial seed imports the 60 confirmed papers from runs 40285764704 and
+The initial seed imports the 60 confirmed paper versions from runs 40285764704 and
 40288564415. Older ordinary emails did not save their selected-ID lists and
 cannot be fully reconstructed; first deployment does not retroactively dedup
-every old email. The seed is allowed only through 2026-11-13 UTC. After that,
+every old email. Version-aware history uses schema 2. The initial schema-1 hashes
+are migrated with exact mappings recovered from those two reports, preserving
+sent/pending status. Unknown legacy entries stop migration for manual review;
+they are not discarded or guessed to be v1. The seed is allowed only through
+2026-11-13 UTC. After that,
 missing, expired, corrupt or untrusted history stops sending rather than
 silently resetting the ledger. Artifacts last 90 days; every subsequent run
 carries forward the complete prior ledger, refreshing its retention. Long

@@ -12,18 +12,18 @@ def paper(url='https://arxiv.org/abs/2611.01234v1'):
 
 
 @pytest.mark.parametrize('url', [
-    'https://arxiv.org/abs/2611.01234v1', 'http://arxiv.org/abs/2611.01234v9',
-    'https://export.arxiv.org/pdf/2611.01234v2.pdf',
-    'https://arxiv.org/html/2611.01234v3', 'oai:arXiv.org:2611.01234v4',
-    'https://arxiv.org/abs/2611.01234?context=quant-ph#section',
+    'https://arxiv.org/abs/2611.01234v1', 'http://arxiv.org/abs/2611.01234v1',
+    'https://export.arxiv.org/pdf/2611.01234v1.pdf',
+    'https://arxiv.org/html/2611.01234v1', 'oai:arXiv.org:2611.01234v1',
+    'https://arxiv.org/abs/2611.01234v1?context=quant-ph#section',
 ])
-def test_versions_and_link_forms_have_one_identity(url):
-    assert paper_identity(paper(url)) == 'arxiv:2611.01234'
+def test_same_version_link_forms_have_one_identity(url):
+    assert paper_identity(paper(url)) == 'arxiv:2611.01234v1'
     assert paper_hash(paper(url)) == paper_hash(paper())
 
 
 def test_legacy_identifier():
-    assert paper_identity(paper('https://arxiv.org/abs/cond-mat/0301234v2')) == 'arxiv:cond-mat/0301234'
+    assert paper_identity(paper('https://arxiv.org/abs/cond-mat/0301234v2')) == 'arxiv:cond-mat/0301234v2'
 
 
 def test_unknown_arxiv_identifier_is_not_guessed():
@@ -35,13 +35,14 @@ def test_same_batch_and_cross_run_deduplication(tmp_path):
     path = tmp_path / 'history.json'
     first = SentHistory(path)
     p = paper()
-    other_version = paper('https://arxiv.org/pdf/2611.01234v3.pdf')
-    assert first.filter_new([p, other_version]) == [p]
+    same_version = paper('https://arxiv.org/pdf/2611.01234v1.pdf')
+    other_version = paper('https://arxiv.org/abs/2611.01234v3')
+    assert first.filter_new([p, same_version, other_version]) == [p, other_version]
     first.reserve([p])
     # A crash/uncertain SMTP result must not silently cause another send.
-    assert SentHistory(path).filter_new([other_version]) == []
+    assert SentHistory(path).filter_new([same_version, other_version]) == [other_version]
     first.mark_sent([p])
-    assert SentHistory(path).filter_new([other_version]) == []
+    assert SentHistory(path).filter_new([same_version, other_version]) == [other_version]
     assert json.loads(path.read_text())['papers'][paper_hash(p)]['status'] == 'sent'
 
 
@@ -110,9 +111,35 @@ def test_executor_filters_before_ranking_and_fills_from_unseen(config, monkeypat
     Executor.run(executor)
     Executor.run(executor)
     Executor.run(executor)
-    assert rankings == [[first, second], [second]]
-    assert generated == [first.url, second.url]
-    assert len(sent) == 2
+    Executor.run(executor)
+    assert rankings == [[first, version, second], [version, second], [second]]
+    assert generated == [first.url, version.url, second.url]
+    assert len(sent) == 3
+
+
+def test_version_from_pdf_and_ambiguous_links():
+    p = paper('https://arxiv.org/abs/2611.01234')
+    p.pdf_url = 'https://arxiv.org/pdf/2611.01234v3'
+    assert paper_identity(p) == 'arxiv:2611.01234v3'
+    p.url = 'https://arxiv.org/abs/2611.01234v2'
+    with pytest.raises(ValueError, match='Conflicting'):
+        paper_identity(p)
+    p.url = 'https://arxiv.org/abs/2611.01234'
+    p.pdf_url = None
+    with pytest.raises(ValueError, match='exact arXiv version'):
+        paper_identity(p)
+
+
+def test_legacy_migration_preserves_known_version_and_pending_status():
+    import hashlib
+    old = hashlib.sha256(b'arxiv:2611.01234').hexdigest()
+    new = paper_hash(paper())
+    seed = {'schema_version':2,'papers':{},'legacy_aliases':{old:new}}
+    migrated = SentHistory.migrate_legacy({'schema_version':1,'papers':{old:{'status':'pending'}}},seed)
+    assert migrated['schema_version'] == 2
+    assert migrated['papers'] == {new:{'status':'pending'}}
+    with pytest.raises(ValueError, match='exact version mappings'):
+        SentHistory.migrate_legacy({'schema_version':1,'papers':{'b'*64:{'status':'sent'}}},seed)
 
 
 def test_smtp_failure_keeps_pending_record(config, monkeypatch, tmp_path):

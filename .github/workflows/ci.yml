@@ -12,6 +12,33 @@ on:
       - dev
 
 jobs:
+  delivery-history:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    concurrency:
+      group: paper-email-delivery
+      cancel-in-progress: false
+    env:
+      SENT_HISTORY_PATH: ${{ github.workspace }}/outputs/sent-paper-history.json
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7.1.4
+      - name: Validate history restore without Zotero, model calls or email
+        env:
+          SENT_HISTORY_TOKEN: ${{ github.token }}
+        run: uv run --locked python scripts/restore_sent_history.py
+      - name: Save validated shared history
+        uses: actions/upload-artifact@v4
+        with:
+          name: sent-paper-history
+          path: outputs/sent-paper-history.json
+          if-no-files-found: error
+          retention-days: 90
   pytest:
     runs-on: ubuntu-latest
     steps:

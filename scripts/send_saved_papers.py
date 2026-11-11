@@ -13,6 +13,7 @@ from pathlib import Path
 from loguru import logger
 from omegaconf import OmegaConf
 from zotero_arxiv_daily.utils import send_email
+from zotero_arxiv_daily.sent_history import SentHistory
 
 ARXIV_URL = re.compile(r'https://arxiv\.org/abs/([A-Za-z0-9./-]+?)(?:v\d+)?$')
 
@@ -49,9 +50,12 @@ def select_rows(report: dict, start_rank: int, count: int) -> list[dict]:
 
 
 def send_saved_report(config, report: dict, start_rank: int, count: int):
+    history = SentHistory.from_config(config)
     start = date.fromisoformat(report['start']).isoformat()
     end = date.fromisoformat(report['end']).isoformat()
     rows = select_rows(report, start_rank, count)
+    if history and len(history.filter_new(rows)) != len(rows):
+        raise ValueError('Some requested ranks were already sent or reserved; select unsent ranks')
     last_rank = start_rank + count - 1
     parts = [
         '<!doctype html><html><body>',
@@ -71,7 +75,11 @@ def send_saved_report(config, report: dict, start_rank: int, count: int):
                      f'Relevance score: {score:.2f} / 10</p></li>')
     parts.append('</ol></body></html>')
     subject = f'arXiv additional {count} papers {start} to {end} (ranks {start_rank}-{last_rank})'
+    if history:
+        history.reserve(rows)
     send_email(config, ''.join(parts), subject=subject)
+    if history:
+        history.mark_sent(rows)
     logger.info(f'Additional-paper email sent successfully: {count} papers; ranks {start_rank}-{last_rank}')
     receipt = {'start': start, 'end': end, 'start_rank': start_rank,
                'end_rank': last_rank, 'selected_count': count,

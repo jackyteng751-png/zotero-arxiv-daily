@@ -76,3 +76,34 @@ def test_get_block_html_contains_all_fields():
 def test_get_empty_html():
     html = get_empty_html()
     assert "No Papers Today" in html
+
+
+def test_cards_have_both_arxiv_and_pdf_links():
+    from html.parser import HTMLParser
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.links = []
+        def handle_starttag(self, tag, attrs):
+            if tag == 'a':
+                self.links.append(dict(attrs)['href'])
+    paper = make_sample_paper(score=7, tldr='A summary')
+    paper.source = 'arxiv'
+    paper.url = 'https://arxiv.org/abs/2611.12345v1'
+    paper.pdf_url = 'https://arxiv.org/pdf/2611.12345v1'
+    parser = Links()
+    html = render_email([paper])
+    parser.feed(html)
+    assert parser.links == [paper.url, paper.pdf_url]
+    assert '>arXiv</a>' in html and '>PDF</a>' in html
+
+
+def test_article_link_survives_when_pdf_missing_and_content_is_escaped():
+    paper = make_sample_paper(score=7, title='<script>bad</script>', tldr='<img src=x>')
+    paper.url = 'https://arxiv.org/abs/2611.12345'
+    paper.pdf_url = None
+    html = render_email([paper])
+    assert paper.url in html
+    assert 'href="None"' not in html
+    assert '<script>' not in html and '<img src=x>' not in html
+    assert '&lt;script&gt;' in html

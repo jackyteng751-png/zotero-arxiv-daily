@@ -25,6 +25,7 @@ from zotero_arxiv_daily.executor import Executor
 from zotero_arxiv_daily.protocol import Paper
 from zotero_arxiv_daily.retriever.arxiv_retriever import _retry_delay
 from zotero_arxiv_daily.utils import send_email
+from zotero_arxiv_daily.sent_history import SentHistory
 
 API_URL = 'https://export.arxiv.org/api/query'
 PAGE_SIZE = 100
@@ -158,12 +159,16 @@ def select_recommendations(papers: list[Paper], limit: int) -> list[Paper]:
 
 
 def run_backfill(config: DictConfig):
+    history = SentHistory.from_config(config)
     start, end = os.environ['BACKFILL_START'], os.environ['BACKFILL_END']
     excluded = os.environ.get('BACKFILL_EXCLUDE', '')
     days = missed_dates(start, end, excluded)
     if not days:
         raise ValueError('No missed dates selected')
     candidates, metadata = retrieve_candidates(config, days)
+    retrieved_count = len(candidates)
+    if history:
+        candidates = history.filter_new(candidates)
     executor = Executor(config)
     corpus = executor.filter_corpus(executor.fetch_zotero_corpus())
     if not corpus:
@@ -177,6 +182,7 @@ def run_backfill(config: DictConfig):
     report = {'start': start, 'end': end, 'missed_run_dates': [d.isoformat() for d in days],
               'excluded_successful_dates': excluded, 'approximate': True,
               'candidate_count': len(candidates), 'selected_count': len(selected),
+              'retrieved_count': retrieved_count,
               'scope': 'first submissions; inferred schedule; abstracts only; revisions not recovered',
               'papers': [{'title': p.title, 'url': p.url, 'score': float(p.score),
                           **metadata[p.url]} for p in ranked]}
@@ -191,7 +197,11 @@ def run_backfill(config: DictConfig):
               'Summaries use abstracts only; the original daily configuration is unchanged.</p>')
     content = render_email(selected)
     content = content.replace('<body>', '<body>' + notice, 1)
+    if history:
+        history.reserve(selected)
     send_email(config, content, subject=f'arXiv catch-up {start} to {end} (approximate)')
+    if history:
+        history.mark_sent(selected)
     logger.info(f'Catch-up email sent successfully; selected {len(selected)} papers')
 
 

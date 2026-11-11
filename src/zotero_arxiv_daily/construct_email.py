@@ -1,5 +1,7 @@
 from .protocol import Paper
 import math
+from html import escape
+from urllib.parse import urlsplit
 
 
 framework = """
@@ -46,13 +48,23 @@ def get_empty_html():
   <tr>
     <td style="font-size: 20px; font-weight: bold; color: #333;">
         No Papers Today. Take a Rest!
+        <br><small>No unseen papers in the current batch. Already emailed papers are skipped.</small>
     </td>
   </tr>
   </table>
   """
   return block_template
 
-def get_block_html(title:str, authors:str, rate:str, tldr:str, pdf_url:str, affiliations:str=None):
+def get_block_html(title:str, authors:str, rate:str, tldr:str, pdf_url:str,
+                   affiliations:str=None, article_url:str=None, article_label:str='arXiv'):
+    def button(url, label, color):
+        if not url or urlsplit(url).scheme.lower() not in {'http', 'https'}:
+            return ''
+        return (f'<a href="{escape(url, quote=True)}" style="display: inline-block; '
+                f'text-decoration: none; font-size: 14px; font-weight: bold; color: #fff; '
+                f'background-color: {color}; padding: 8px 16px; margin-right: 8px; '
+                f'border-radius: 4px;">{escape(label)}</a>')
+    links = button(article_url, article_label, '#337ab7') + button(pdf_url, 'PDF', '#d9534f')
     block_template = """
     <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-family: Arial, sans-serif; border: 1px solid #ddd; border-radius: 8px; padding: 16px; background-color: #f9f9f9;">
     <tr>
@@ -80,12 +92,14 @@ def get_block_html(title:str, authors:str, rate:str, tldr:str, pdf_url:str, affi
 
     <tr>
         <td style="padding: 8px 0;">
-            <a href="{pdf_url}" style="display: inline-block; text-decoration: none; font-size: 14px; font-weight: bold; color: #fff; background-color: #d9534f; padding: 8px 16px; border-radius: 4px;">PDF</a>
+            {links}
         </td>
     </tr>
 </table>
 """
-    return block_template.format(title=title, authors=authors,rate=rate, tldr=tldr, pdf_url=pdf_url, affiliations=affiliations)
+    return block_template.format(title=escape(str(title)), authors=escape(str(authors)),
+                                 rate=escape(str(rate)), tldr=escape(str(tldr or '')),
+                                 affiliations=escape(str(affiliations or 'Unknown Affiliation')), links=links)
 
 def get_stars(score:float):
     full_star = '<span class="full-star">⭐</span>'
@@ -125,7 +139,9 @@ def render_email(papers:list[Paper]) -> str:
                 affiliations += ', ...'
         else:
             affiliations = 'Unknown Affiliation'
-        parts.append(get_block_html(p.title, authors, rate, p.tldr, p.pdf_url, affiliations))
+        parts.append(get_block_html(p.title, authors, rate, p.tldr, p.pdf_url, affiliations,
+                                    article_url=p.url,
+                                    article_label='arXiv' if p.source == 'arxiv' else 'Paper'))
 
     content = '<br>' + '</br><br>'.join(parts) + '</br>'
     return framework.replace('__CONTENT__', content)

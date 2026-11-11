@@ -1,5 +1,42 @@
 # Upgrade record (2026-10-02)
 
+## Cross-email deduplication and article links (2026-11-11)
+
+Daily, Test, historical catch-up and saved-paper emails now share sent-paper
+history. arXiv IDs are canonicalized across URL forms and version suffixes, so
+v1/v2, replacements and category cross-listings do not resend the same paper.
+Filtering happens before ranking/LLM generation; the existing per-email limit
+is filled from remaining unseen papers. Card emails now include both an arXiv
+abstract-page button (other sources: Paper) and a PDF button when available.
+Titles, summaries and links are HTML-escaped.
+
+History contains SHA-256 paper-ID hashes and delivery status/run metadata only,
+not email addresses, Zotero data, model keys or abstracts. It is restored from
+the newest trusted `sent-paper-history` artifact on the default branch. All
+delivery workflows and the no-email CI history check share a concurrency group.
+Cloud sending with required shared history is restricted to main; non-main
+branches must use offline tests rather than send without persisting history.
+Job-token permissions remain read-only (`contents: read`, `actions: read`);
+there is no history branch or automatic source-code commit/push.
+
+The initial seed imports the 60 confirmed papers from runs 40285764704 and
+40288564415. Older ordinary emails did not save their selected-ID lists and
+cannot be fully reconstructed; first deployment does not retroactively dedup
+every old email. The seed is allowed only through 2026-11-13 UTC. After that,
+missing, expired, corrupt or untrusted history stops sending rather than
+silently resetting the ledger. Artifacts last 90 days; every subsequent run
+carries forward the complete prior ledger, refreshing its retention. Long
+inactivity or manual artifact deletion requires restoring history manually.
+
+Only the actual selected papers are reserved before SMTP. Successful submission
+confirms them as sent. SMTP errors keep a pending record for manual review,
+which avoids an automatic duplicate when delivery is uncertain. History is
+uploaded even on job failure. SMTP and artifact storage are not a distributed
+transaction: complete runner loss or history-upload failure after SMTP may
+still require reconciliation. Do not clear pending records without checking
+whether the email was accepted. Daily times, model, mailbox, paper limit and
+SEND_EMPTY are unchanged. No live model/email test is required by this update.
+
 ## Additional saved-paper email (2026-10-26)
 
 `Email additional saved papers` is a manual-only workflow. It downloads the

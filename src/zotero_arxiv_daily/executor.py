@@ -9,6 +9,7 @@ from datetime import datetime
 from .reranker import get_reranker_cls
 from .construct_email import render_email
 from .utils import send_email
+from .sent_history import SentHistory
 from openai import OpenAI
 from tqdm import tqdm
 from gitignore_parser import parse_gitignore_str
@@ -98,6 +99,7 @@ class Executor:
 
     
     def run(self):
+        history = SentHistory.from_config(self.config)
         corpus = self.fetch_zotero_corpus()
         corpus = self.filter_corpus(corpus)
         if len(corpus) == 0:
@@ -113,11 +115,17 @@ class Executor:
             logger.info(f"Retrieved {len(papers)} {source} papers")
             all_papers.extend(papers)
         logger.info(f"Total {len(all_papers)} papers retrieved from all sources")
+        if history:
+            all_papers = history.filter_new(all_papers)
         reranked_papers = []
         if len(all_papers) > 0:
             logger.info("Reranking papers...")
             reranked_papers = self.reranker.rerank(all_papers, corpus)
-            reranked_papers = reranked_papers[:self.config.executor.max_paper_num]
+            limit = int(self.config.executor.max_paper_num)
+            if limit < -1:
+                raise ValueError('max_paper_num must be -1 or nonnegative')
+            if limit != -1:
+                reranked_papers = reranked_papers[:limit]
             logger.info("Generating TLDR and affiliations...")
             for p in tqdm(reranked_papers):
                 p.generate_tldr(self.openai_client, self.config.llm)
@@ -127,5 +135,9 @@ class Executor:
             return
         logger.info("Sending email...")
         email_content = render_email(reranked_papers)
+        if history:
+            history.reserve(reranked_papers)
         send_email(self.config, email_content)
+        if history:
+            history.mark_sent(reranked_papers)
         logger.info("Email sent successfully")

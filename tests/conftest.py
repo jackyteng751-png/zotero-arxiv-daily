@@ -44,6 +44,7 @@ def _base_config():
                 "executor.reranker=api",
                 "executor.debug=false",
                 "executor.send_empty=false",
+                "executor.deduplicate_sent=false", # Existing tests are isolated from real delivery history.
             ],
         )
     return cfg

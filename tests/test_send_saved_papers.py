@@ -61,3 +61,16 @@ def test_sends_one_40_paper_email_and_public_receipt(config, monkeypatch, tmp_pa
     receipt = json.loads(Path('outputs/additional-papers/report.json').read_text())
     assert receipt['selected_count'] == 40
     assert receipt['smtp_accepted'] and not receipt['llm_requested']
+
+
+def test_shared_history_blocks_repeat_supplement(config, monkeypatch, tmp_path):
+    from zotero_arxiv_daily.sent_history import SentHistory
+    config.executor.deduplicate_sent = True
+    config.executor.sent_history_path = str(tmp_path/'history.json')
+    report = make_report()
+    history = SentHistory(config.executor.sent_history_path)
+    history.reserve([report['papers'][20]])
+    history.mark_sent([report['papers'][20]])
+    monkeypatch.setattr(saved, 'send_email', lambda *args, **kwargs: pytest.fail('Must not send duplicates'))
+    with pytest.raises(ValueError, match='already sent'):
+        saved.send_saved_report(config, report, 21, 40)

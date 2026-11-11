@@ -106,3 +106,28 @@ def test_backfill_sends_once_and_report_has_no_corpus(config, monkeypatch, tmp_p
     report = (tmp_path / 'outputs/backfill/report.json').read_text()
     assert 'PRIVATE CORPUS' not in report
     assert 'selected_count' in report
+
+
+def test_backfill_shares_daily_history_before_llm(config, monkeypatch, tmp_path):
+    from zotero_arxiv_daily.sent_history import SentHistory
+    config.executor.deduplicate_sent = True
+    config.executor.sent_history_path = str(tmp_path/'history.json')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('BACKFILL_START', '2026-11-10')
+    monkeypatch.setenv('BACKFILL_END', '2026-11-11')
+    monkeypatch.setenv('BACKFILL_EXCLUDE', '')
+    old = b.Paper('arxiv','Old',['Author'],'Abstract','https://arxiv.org/abs/2611.00001v1',score=8)
+    new = b.Paper('arxiv','New',['Author'],'Abstract','https://arxiv.org/abs/2611.00002v1',score=7)
+    history = SentHistory(config.executor.sent_history_path)
+    history.reserve([old])
+    history.mark_sent([old])
+    monkeypatch.setattr(b, 'retrieve_candidates', lambda cfg, days: ([old,new], {old.url:{},new.url:{}}))
+    fake = SimpleNamespace(fetch_zotero_corpus=lambda:['private'],filter_corpus=lambda c:c,
+                           reranker=SimpleNamespace(rerank=lambda p,c:p),openai_client=None)
+    monkeypatch.setattr(b,'Executor',lambda cfg:fake)
+    generated, sent = [], []
+    monkeypatch.setattr(b.Paper,'generate_tldr',lambda self,*args:generated.append(self.url))
+    monkeypatch.setattr(b,'send_email',lambda *args,**kwargs:sent.append(True))
+    b.run_backfill(config)
+    assert generated == [new.url] and len(sent)==1
+    assert SentHistory(config.executor.sent_history_path).filter_new([old,new]) == []

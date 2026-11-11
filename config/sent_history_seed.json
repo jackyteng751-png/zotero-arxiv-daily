@@ -1,0 +1,246 @@
+{
+  "bootstrap_until": "2026-11-13T23:59:59+00:00",
+  "papers": {
+    "079c7fec9de0a21d3b71ffcd589bea70815b0520c0ee75267ce63f33bf701a05": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "0dd7340523ad7109805b0a65dfd7fa351bfcd32fd1146d6e3a1be2b4efc90746": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "11f6e1858324f2a4825102ab11025c9a0075932f9c7dfc4c789166d5496c4b9c": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "130d83a401a8d23221ae04cefc45c57516b5d4e690cbc752ae82b3cbd724aae5": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "1a409cb9f4d5c0ce102239133280c2df7fb0da1597c095c4e05812319a9aa89a": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "1a9723f33f30aceeaa8ea741477fc344d48039da8e9f6a48f4e32f98e778c1d8": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "1c624bdb9c6d4861f485bb3f92e3f63c70a8fadbc5d83ec2717f82816d72bfef": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "1d468cde9a034589486efd987178f5bf7e9998fcf1cd7beab22ef0a5fffbeffb": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "3002b35e9f19784ea8b777cc9da4a974c99856e484194ab47430282838f5baa1": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "37c1f883b2bdc05811f913050730c5ea449be0eba02f1b28ba9a36abefa45ae0": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "3da06bc63096b7d47ec77526c9203464fc4715cc516a3a89d7314161fd5a760b": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "45fef44c865125f60d2d7bc9c928801131e6435ab273455bbcd1b313fe9e8b4f": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "55b0975aa61f43818e1164f0e88c479bdfd694763edb0643473642e904d7910b": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "599619885cff5427d8dbe0a8a81f6030dc1b21278a7a62babd670e310008b360": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "5e6c3c53fd4965f7084e50f83b6f4856c9e61aed000964140dc65c48b428587d": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "5e918193c8bf0ecb973301fa0ef4a7fa28974589d64f769d33583906c0e5cff0": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "6353511f0928ebe1422311acee9bf949946b3238650dd219b67d504f57fd6df5": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "64d7b8131ced8d7ca865d793ac1d4b43747d63b4f8b0da0d47917b3ad787df38": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "6fd1d7e54d51b2eb79e424d76e4e5a1808ade7fd659d674d2a651466460714bc": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "7350cbbcc0e5e3fc7c29fd0d5eb1af7b17735305dc485b066e722b0ff214b87b": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "7352dd64d4ceeccd082f855f4c241648e5afc2fcda2006c68cd1c3bcde917cb8": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "7d21082fa7b8492a06459c401c2057bef90a04160f0a94b51cc6b1de0cb31599": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "7d2582847533720d53b8ac6c031280e0306e639dc5b95dc491db00eac66f3fec": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "7e23aba5885caf74aa4304f1022d8181f30159cb07357c970b1d325a144a0ac9": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "7fecc8eeb2111a670c0175125955606f5ce937d9db8420344364c0c7f3db87e8": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "878c72606fc4652b63da1c4411ba74762414d4c848990e795c6a2e9b90226455": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "894e52bf636c3fdaa9988efd38904277c31d992ab1896091c3ef22dbf544988c": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "8a1fe0ffc0a28cf5b92e2518db82f54326f0fb6cce28278b6c2c394e96095b81": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "8dbdb16240e3a3cefca9fc1acff1fd21a023356767c1ffc0a99cef3d26ef10c9": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "90e4b2c69e5424fc2abb038cb2699a6fd899c44c3f01ba9578cf6f88f3550463": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "9254b8587770c77013900a2c5e29da1a6b3b825d440aeeda010ac902a051415f": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "9383708b021259af52f94829399bc6eb36461fee583189c85efa2d5be3e033f8": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "9605d0f76cdcbf45ea0713253023dc74b16ee580337df7c6437f24973bb39f2f": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "9f3e039120644c2c60eb9f3965c45fb5139a7fe27d78b863a596a53aaaa2364b": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "a17f05261dbeb853c3b450cce1b349d2c6adf593fd4baa6638235ce0ce018264": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "a2e6830b9d55eea7c5c99c3884821de245a6723ff44d85f40b3f66d076a1e929": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "a7b68f97635681448017aeecdc5a231dceae6d21b86971041d3b429ff4a8810c": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "a7cb0ab42459028fbb064c05fb88c5b2e10e6b04087f0934d0f9eed46b812441": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "b2317c2efbd2e1b3cc14d8f7a7700c208e801f36818e522bd5a69e905d9f1232": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "b58e8d95f9b981c0f3ba193aa63af99afff381f397c2f6dd4b19a48db050f8c9": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "b6e08854f83004d655461e9e52a5bd39072fb06c862d41971155b55008b9e6c4": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "b725a1c7067a118ffbe0c7369a5722f0cdb41f4a44f6f362ade45ac0b2ed6dbf": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "b8f84457e8827e1eb789fef83b1b804cdf6b707ccdcde26b0455199df0a7a0d2": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "b8fb6ac612bb35a902cfc2acc226914de8c268dcbee67955db3f2837e7e421fa": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "bec827b632e30eed33e832a859e2742c7de42c44cf10f4b18c99e12fa74a2b86": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "c8a929573e5b786bbd0dcfba310c814038fe558f8838fb1c3330e05e892ad992": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "cc9d92da6c65958ac491460b96ad153d4c183c3f25034d74048411d9887d8ebd": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "ced48a1463201d8339bea030672a8353fdc893acd6386d9cd318e9d77bc5350e": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "d3247a31fd8dd29755efcc4fb47cc9741fe73704ad16e96589f1551ede783f5a": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "d4bf33744f9a62942730a460e75deeb7bfdce9eaee77c5d345a600425946277e": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "d6d0fd545defd3fa0352835e3df3af7787000dd34f695535d209f5158fceb466": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "d8c7d8dc9885940f28ba14244466bef17c0fa9b2f302a877eda8379250728312": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "dda4a8bbf29b9de4049dd4d4b00de26fcd6f25bd2e2d458988b88dae852d0f8d": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "e59e7fb078fb5b6e303e72753e3143b7c85082d7c080243bb0fb0d367f5cf7ce": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "e901705452f199f519e51b6436fbce14a6885f4896afc8ed791bb36d84c64ae6": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "ed71a8c8ea2b691836ab8ec5a77fa449138a28613ee13d5aeac8ea74eca814e7": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "fc33ea27b3b993251401f6b889b2e08d6705e0018d0e96a5269200b653756f06": {
+      "run_id": "40288564415",
+      "status": "sent"
+    },
+    "fce966e82e6d31c7882010f9e0a491ba1be5afc534a55cae7cffef9dd7fb6be8": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "fd3feab0eefc7735c7ecd4f183a36d6cf9c797b0b0f11fd01b20377ff0b94d84": {
+      "run_id": "40285764704",
+      "status": "sent"
+    },
+    "ff5624395b16c1775555fc89ef94eced2a294eacb8640cb5cf8ba7d196303e28": {
+      "run_id": "40288564415",
+      "status": "sent"
+    }
+  },
+  "schema_version": 1
+}

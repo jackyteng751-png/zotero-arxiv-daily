@@ -42,7 +42,8 @@ def missed_dates(start: str, end: str, excluded: str) -> list[date]:
             if first + timedelta(days=i) not in skip]
 
 
-def inferred_run_date(submitted: datetime) -> date:
+def inferred_run_date(submitted: datetime, *, afternoon: bool = False,
+                      deferred_announcements: frozenset[date] = frozenset()) -> date:
     """Ordinary Eastern 14:00 cutoff -> announcement -> refreshed RSS -> 06:00 CST.
 
     Before-cutoff Friday submissions announce Sunday; after-cutoff Friday
@@ -62,7 +63,12 @@ def inferred_run_date(submitted: datetime) -> date:
         announcement = cutoff + timedelta(days=1)
     else:
         announcement = cutoff
-    return announcement + timedelta(days=2)
+    while announcement in deferred_announcements:
+        announcement += timedelta(days=1)
+        while announcement.weekday() in (4, 5):
+            announcement += timedelta(days=1)
+    # Beijing 14:17 is after Eastern midnight in both EST and EDT.
+    return announcement + timedelta(days=1 if afternoon else 2)
 
 
 def fetch_page(params: dict):
@@ -90,7 +96,8 @@ def fetch_page(params: dict):
     raise AssertionError('unreachable')
 
 
-def retrieve_candidates(config: DictConfig, days: list[date]) -> tuple[list[Paper], dict]:
+def retrieve_candidates(config: DictConfig, days: list[date], *, afternoon: bool = False,
+                        deferred_announcements: frozenset[date] = frozenset()) -> tuple[list[Paper], dict]:
     if not days:
         return [], {}
     categories = list(config.source.arxiv.category or [])
@@ -124,7 +131,8 @@ def retrieve_candidates(config: DictConfig, days: list[date]) -> tuple[list[Pape
             raise RuntimeError('Empty arXiv page before end; refusing incomplete email')
         for entry in entries:
             submitted = datetime.fromisoformat(entry.published.replace('Z', '+00:00'))
-            run_day = inferred_run_date(submitted)
+            run_day = inferred_run_date(submitted, afternoon=afternoon,
+                                        deferred_announcements=deferred_announcements)
             if run_day not in target:
                 continue
             primary = entry.get('arxiv_primary_category', {}).get('term', '')
@@ -157,6 +165,64 @@ def select_recommendations(papers: list[Paper], limit: int) -> list[Paper]:
     return papers[:limit]
 
 
+def run_per_date(config: DictConfig, days: list[date], history: SentHistory):
+    deferred = frozenset(date.fromisoformat(v.strip()) for v in
+                         os.environ.get('BACKFILL_DEFERRED', '').split(',') if v.strip())
+    report = {'approximate': True, 'mode': 'per_date', 'dates': {}}
+    report_path = Path('outputs/backfill/report.json')
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def record(day, status, selected=()):
+        report['dates'][day] = {'status': status, 'selected_count': len(selected),
+                                'papers': [{'title': p.title, 'url': p.url} for p in selected]}
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+
+    outstanding = []
+    for day in days:
+        day_label = day.isoformat()
+        if history.has_delivery('arxiv-catch-up:' + day_label):
+            record(day_label, 'already_sent_or_reserved')
+        else:
+            outstanding.append(day)
+    if not outstanding:
+        return
+    candidates, metadata = retrieve_candidates(config, outstanding, afternoon=True,
+                                               deferred_announcements=deferred)
+    by_day = {d.isoformat(): [] for d in outstanding}
+    for paper in history.filter_new(candidates):
+        by_day[metadata[paper.url]['estimated_missed_run_date']].append(paper)
+
+    executor = None
+    for day_label, papers in by_day.items():
+        if not papers:
+            record(day_label, 'no_unseen_papers')
+            continue
+        if executor is None:
+            executor = Executor(config)
+            corpus = executor.filter_corpus(executor.fetch_zotero_corpus())
+            if not corpus:
+                raise RuntimeError('No Zotero corpus remains; no catch-up email sent')
+        ranked = executor.reranker.rerank(papers, corpus)
+        selected = select_recommendations(ranked, int(config.executor.max_paper_num))
+        if not selected:
+            record(day_label, 'no_recommendations')
+            continue
+        for paper in selected:
+            paper.generate_tldr(executor.openai_client, config.llm)
+        notice = (f'<p>Historical catch-up for {day_label} (Beijing time), '
+                  f'{len(selected)} recommendations.</p>'
+                  '<p>Dates are estimated from the original submission timestamps and the arXiv '
+                  'announcement schedule. Summaries use abstracts only. Revisions from the original '
+                  'daily feed cannot be fully reconstructed.</p>')
+        content = render_email(selected).replace('<body>', '<body>' + notice, 1)
+        history.reserve(selected, delivery_key='arxiv-catch-up:' + day_label)
+        record(day_label, 'reserved', selected)
+        send_email(config, content, subject=f'arXiv catch-up {day_label} (approximate)')
+        history.mark_sent(selected)
+        record(day_label, 'sent', selected)
+        logger.info(f'Catch-up email sent for {day_label}; selected {len(selected)} papers')
+
+
 def run_backfill(config: DictConfig):
     history = SentHistory.from_config(config)
     start, end = os.environ['BACKFILL_START'], os.environ['BACKFILL_END']
@@ -164,6 +230,10 @@ def run_backfill(config: DictConfig):
     days = missed_dates(start, end, excluded)
     if not days:
         raise ValueError('No missed dates selected')
+    if os.environ.get('BACKFILL_PER_DATE') == 'true':
+        if history is None or not history.path.is_file():
+            raise RuntimeError('Per-date catch-up requires the existing shared sent history')
+        return run_per_date(config, days, history)
     candidates, metadata = retrieve_candidates(config, days)
     retrieved_count = len(candidates)
     if history:

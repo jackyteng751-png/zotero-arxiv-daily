@@ -34,6 +34,15 @@ def test_inferred_schedule(timestamp, expected):
     assert b.inferred_run_date(datetime.fromisoformat(timestamp)) == date.fromisoformat(expected)
 
 
+def test_afternoon_schedule_defers_thanksgiving_batch():
+    deferred = frozenset({date(2026, 11, 26)})
+    for timestamp in ('2026-11-25T19:00:00+00:00', '2026-11-27T18:59:00+00:00'):
+        assert b.inferred_run_date(datetime.fromisoformat(timestamp), afternoon=True,
+                                   deferred_announcements=deferred) == date(2026, 11, 30)
+    assert b.inferred_run_date(datetime.fromisoformat('2026-11-27T19:00:00+00:00'),
+                               afternoon=True, deferred_announcements=deferred) == date(2026, 12, 1)
+
+
 def test_limits():
     assert b.select_recommendations([1, 2, 3], -1) == [1, 2, 3]
     assert b.select_recommendations([1, 2, 3], 1) == [1]
@@ -131,3 +140,59 @@ def test_backfill_shares_daily_history_before_llm(config, monkeypatch, tmp_path)
     b.run_backfill(config)
     assert generated == [new.url] and len(sent)==1
     assert SentHistory(config.executor.sent_history_path).filter_new([old,new]) == []
+
+
+@pytest.mark.parametrize('failed_mail', [False, True])
+def test_per_date_mail_skip_empty_deduplicate_and_resume(config, monkeypatch, tmp_path, failed_mail):
+    import json
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv('BACKFILL_START', '2026-11-21')
+    monkeypatch.setenv('BACKFILL_END', '2026-11-24')
+    monkeypatch.setenv('BACKFILL_PER_DATE', 'true')
+    monkeypatch.setenv('BACKFILL_DEFERRED', '2026-11-26')
+    config.executor.deduplicate_sent = True
+    config.executor.sent_history_path = str(tmp_path/'history.json')
+    config.executor.max_paper_num = 1
+
+    def paper(identifier):
+        return b.Paper('arxiv', identifier, ['Author'], 'Abstract', f'https://arxiv.org/abs/{identifier}')
+
+    old, revision, extra, other = map(paper, ('2611.11111v1', '2611.11111v2', '2611.22222v1', '2611.33333v1'))
+    history = b.SentHistory(config.executor.sent_history_path)
+    history.reserve([old])
+    history.mark_sent([old])
+
+    def fetch(cfg, days, *, afternoon, deferred_announcements):
+        assert afternoon and deferred_announcements == {date(2026, 11, 26)}
+        assignments = [(old, '2026-11-21'), (revision, '2026-11-21'), (revision, '2026-11-21'),
+                       (extra, '2026-11-21'), (other, '2026-11-24')]
+        targeted = [(p, d) for p, d in assignments if date.fromisoformat(d) in days]
+        return [p for p, _ in targeted], {p.url: {'estimated_missed_run_date': d} for p, d in targeted}
+
+    fake = SimpleNamespace(fetch_zotero_corpus=lambda: ['private'], filter_corpus=lambda c: c,
+                           reranker=SimpleNamespace(rerank=lambda p,c:p), openai_client=None)
+    monkeypatch.setattr(b, 'Executor', lambda cfg: fake)
+    monkeypatch.setattr(b, 'retrieve_candidates', fetch)
+    summarized, sent = [], []
+    monkeypatch.setattr(b.Paper, 'generate_tldr', lambda self,*args: summarized.append(self.url))
+
+    def send(cfg, content, subject):
+        sent.append(subject)
+        if failed_mail and '2026-11-21' in subject:
+            raise OSError('uncertain SMTP result')
+
+    monkeypatch.setattr(b, 'send_email', send)
+    if failed_mail:
+        with pytest.raises(OSError, match='uncertain SMTP result'):
+            b.run_backfill(config)
+        report = json.loads((tmp_path/'outputs/backfill/report.json').read_text(encoding='utf-8'))
+        assert report['dates']['2026-11-21']['status'] == 'reserved'
+    else:
+        b.run_backfill(config)
+    b.run_backfill(config)
+    assert sent == ['arXiv catch-up 2026-11-21 (approximate)', 'arXiv catch-up 2026-11-24 (approximate)']
+    assert summarized == [revision.url, other.url]
+    report = json.loads((tmp_path/'outputs/backfill/report.json').read_text(encoding='utf-8'))
+    assert report['dates']['2026-11-21']['status'] == 'already_sent_or_reserved'
+    assert report['dates']['2026-11-22']['status'] == 'no_unseen_papers'

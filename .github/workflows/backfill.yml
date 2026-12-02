@@ -14,6 +14,14 @@ on:
         description: 'Successful run dates to skip (comma-separated YYYY-MM-DD)'
         required: false
         type: string
+      per_date:
+        description: 'Send up to one email per missed Beijing date (skip empty dates)'
+        type: boolean
+        default: false
+      deferred_announcements:
+        description: 'Optional deferred arXiv announcement dates in US Eastern time, comma-separated'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -38,11 +46,13 @@ jobs:
         env:
           SENT_HISTORY_TOKEN: ${{ github.token }}
         run: uv run --locked python scripts/restore_sent_history.py
-      - name: Retrieve, rank and send one catch-up email
+      - name: Retrieve, rank and send catch-up recommendations
         env:
           BACKFILL_START: ${{ inputs.start_date }}
           BACKFILL_END: ${{ inputs.end_date }}
           BACKFILL_EXCLUDE: ${{ inputs.exclude_dates }}
+          BACKFILL_PER_DATE: ${{ inputs.per_date }}
+          BACKFILL_DEFERRED: ${{ inputs.deferred_announcements }}
           ZOTERO_ID: ${{ secrets.ZOTERO_ID }}
           ZOTERO_KEY: ${{ secrets.ZOTERO_KEY }}
           SENDER: ${{ secrets.SENDER }}

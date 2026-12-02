@@ -123,16 +123,22 @@ class SentHistory:
         logger.info(f'Delivery deduplication: {len(papers)} candidates, {len(result)} unseen')
         return result
 
-    def reserve(self, papers: list):
+    def has_delivery(self, delivery_key: str) -> bool:
+        return any(record.get('delivery_key') == delivery_key for record in self.data['papers'].values())
+
+    def reserve(self, papers: list, *, delivery_key: str | None = None):
         if not papers:
             return
         keys = [paper_hash(p) for p in papers]
-        if len(keys) != len(set(keys)) or any(k in self.data['papers'] for k in keys):
+        if ((delivery_key is not None and self.has_delivery(delivery_key))
+                or len(keys) != len(set(keys)) or any(k in self.data['papers'] for k in keys)):
             raise RuntimeError('Paper already sent or reserved; refusing a duplicate email')
         now = datetime.now(timezone.utc).isoformat()
         for key in keys:
             self.data['papers'][key] = {'status': 'pending', 'reserved_at': now,
                                         'run_id': os.environ.get('GITHUB_RUN_ID')}
+            if delivery_key is not None:
+                self.data['papers'][key]['delivery_key'] = delivery_key
         self._save('reserve delivery')
 
     def mark_sent(self, papers: list):

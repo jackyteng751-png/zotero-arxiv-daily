@@ -22,6 +22,13 @@ on:
         description: 'Optional deferred arXiv announcement dates in US Eastern time, comma-separated'
         type: string
         required: false
+      metadata_source:
+        description: 'Historical metadata source (OAI only for dated physics subscriptions)'
+        type: choice
+        options:
+          - search
+          - oai_physics
+        default: search
 
 permissions:
   contents: read
@@ -53,6 +60,7 @@ jobs:
           BACKFILL_EXCLUDE: ${{ inputs.exclude_dates }}
           BACKFILL_PER_DATE: ${{ inputs.per_date }}
           BACKFILL_DEFERRED: ${{ inputs.deferred_announcements }}
+          BACKFILL_SOURCE: ${{ inputs.metadata_source }}
           ZOTERO_ID: ${{ secrets.ZOTERO_ID }}
           ZOTERO_KEY: ${{ secrets.ZOTERO_KEY }}
           SENDER: ${{ secrets.SENDER }}

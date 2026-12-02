@@ -80,6 +80,37 @@ def test_incomplete_page_fails(config, monkeypatch):
         b.retrieve_candidates(config, [date(2026, 9, 12)])
 
 
+def test_oai_filters_subjects_uses_exact_latest_versions_and_paginates(config, monkeypatch):
+    config.source.arxiv.category = ['quant-ph']
+    config.source.arxiv.include_all_announce_types = True
+
+    def record(identifier, categories, timestamp='Wed, 25 Nov 2026 19:00:00 GMT'):
+        return f'''<record><header/><metadata><arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/">
+        <id>{identifier}</id><version version="v1"><date>Mon, 13 Jul 2026 13:00:00 GMT</date></version>
+        <version version="v2"><date>{timestamp}</date></version><categories>{categories}</categories>
+        <title>Public paper</title><authors>First Author, Second Author</authors><abstract>Public abstract</abstract>
+        </arXivRaw></metadata></record>'''
+
+    def page(body):
+        return b.ElementTree.fromstring('<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">'
+                                        f'<ListRecords>{body}</ListRecords></OAI-PMH>')
+
+    good = record('2611.55555', 'cond-mat.str-el quant-ph')
+    pages = iter([page(good + record('2611.55556', 'astro-ph') + '<resumptionToken>cursor</resumptionToken>'),
+                  page(good + record('2611.55557', 'quant-ph', 'Wed, 18 Nov 2026 19:00:00 GMT')
+                       + '<record><header status="deleted"/></record>')])
+    calls = []
+    monkeypatch.setattr(b, 'fetch_oai_page', lambda session, params: (calls.append(params), next(pages))[1])
+    monkeypatch.setattr(b, 'sleep', lambda seconds: None)
+    papers, meta = b.retrieve_oai_candidates(config, [date(2026, 11, 30)], {date(2026, 11, 26)})
+    expected = 'https://arxiv.org/abs/2611.55555v2'
+    assert [p.url for p in papers] == [expected]
+    assert papers[0].pdf_url == 'https://arxiv.org/pdf/2611.55555v2'
+    assert meta[expected]['estimated_missed_run_date'] == '2026-11-30'
+    assert calls[0]['set'] == 'physics'
+    assert calls[1] == {'verb': 'ListRecords', 'resumptionToken': 'cursor'}
+
+
 def test_retry_http_429(monkeypatch):
     replies = iter([SimpleNamespace(status_code=429, headers={'Retry-After': '42'}),
                     SimpleNamespace(status_code=200, headers={}, content=b'feed')])

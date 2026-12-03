@@ -2,10 +2,9 @@ name: Send emails daily
 on:
   workflow_dispatch:
   schedule:
-    # UTC schedules: 22:17 -> 06:17 and 06:17 -> 14:17 Asia/Shanghai.
+    # One UTC schedule covering both Beijing slots: 06:17 and 14:17.
     # Avoid the top-of-hour scheduler peak; GitHub may still delay runs.
-    - cron: '17 22 * * *'
-    - cron: '17 6 * * *'
+    - cron: '17 6,22 * * *'
 
 permissions:
   contents: read

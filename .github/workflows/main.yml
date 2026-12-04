@@ -2,9 +2,11 @@ name: Send emails daily
 on:
   workflow_dispatch:
   schedule:
-    # One UTC schedule covering both Beijing slots: 06:17 and 14:17.
-    # Avoid the top-of-hour scheduler peak; GitHub may still delay runs.
-    - cron: '17 6,22 * * *'
+    # Daily Beijing slots. Use separate schedules to make each slot explicit.
+    - cron: '17 6 * * *'
+      timezone: 'Asia/Shanghai'
+    - cron: '17 14 * * *'
+      timezone: 'Asia/Shanghai'
 
 permissions:
   contents: read
